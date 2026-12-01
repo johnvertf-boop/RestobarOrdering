@@ -67,4 +67,11 @@ public class InputHelper {
     public boolean confirm(String prompt) {
         return readLine(prompt + " (Y/N): ").equalsIgnoreCase("Y");
     }
+
+    public static String truncate(String value, int max) {
+        if (value == null) {
+            return "";
+        }
+        return value.length() > max ? value.substring(0, max - 1) + "." : value;
+    }
 }

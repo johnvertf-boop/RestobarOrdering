@@ -1,97 +1,105 @@
 package com.scc.ui;
 
 import com.scc.dao.ActivityLogDao;
+import com.scc.dao.OrderDao;
+import com.scc.dao.ProductDao;
+import com.scc.dao.TableDao;
 import com.scc.dao.UserDao;
 import com.scc.model.User;
 
 import java.util.Scanner;
 
 public class Authentication {
+    private final InputHelper in;
     private final UserDao userDao;
-    private final ActivityLogDao activityLogDao;
-    private final Scanner sc;
+    private final OrderDao orderDao;
+    private final ProductDao productDao;
+    private final TableDao tableDao;
+    private final ActivityLogDao logDao;
 
     public Authentication(UserDao userDao, Scanner scanner) {
+        this.in = new InputHelper(scanner);
         this.userDao = userDao;
-        this.activityLogDao = new ActivityLogDao();
-        this.sc = scanner;
+        this.orderDao = new OrderDao();
+        this.productDao = new ProductDao();
+        this.tableDao = new TableDao();
+        this.logDao = new ActivityLogDao();
     }
 
     public void start() {
         boolean running = true;
-
         while (running) {
-            System.out.println("==========================================");
-            System.out.println(" >  RESTOBAR ORDERING AND TABLE SYSTEM  < ");
-            System.out.println("==========================================");
+            System.out.println("\n==================================");
+            System.out.println("      RESTOBAR SYSTEM LOGIN       ");
+            System.out.println("==================================");
             System.out.println("1. Login");
-            System.out.println("2. Register");
-            System.out.println("3. Exit");
-            System.out.print("Select: ");
-            String select = sc.nextLine().trim();
-            System.out.println("==========================================");
+            System.out.println("2. Register Account");
+            System.out.println("0. Exit");
 
-            switch (select) {
-                case "1" -> handleLogin();
-                case "2" -> handleRegister();
-                case "3" -> {
-                    System.out.println("Exiting System. THANK YOU!");
+            String choice = in.readLine("Choose an Option: ");
+            switch (choice) {
+                case "1" -> login();
+                case "2" -> register();
+                case "0" -> {
+                    System.out.println("Exiting system. Goodbye!");
                     running = false;
                 }
-                default -> System.out.println("Invalid selection. Please try again.");
+                default -> System.out.println("-> [ERROR] Invalid Option.");
             }
-            System.out.println(); // Add a blank space between menu loops for readability
         }
     }
 
-    private void handleRegister() {
-        System.out.print("Enter new Username: ");
-        String user = sc.nextLine().trim();
-        System.out.print("Enter Password: ");
-        String pass = sc.nextLine();
+    private void login() {
+        String username = in.readRequired("Username: ");
+        String password = in.readRequired("Password: ");
 
-        if (user.isEmpty() || pass.isEmpty()) {
-            System.out.println("Username and password cannot be empty!");
+        User user = userDao.login(username, password);
+        if (user == null) {
             return;
         }
 
-        System.out.print("Select Role: [1] Admin [2] Cashier [3] Waiter: ");
-        String roleChoice = sc.nextLine().trim();
-        String role = switch (roleChoice) {
-            case "1" -> "ADMIN";
-            case "2" -> "CASHIER";
-            case "3" -> "WAITER";
-            default -> null;
-        };
+        System.out.println("\nWelcome, " + user.username() + " (" + user.roles() + ")!");
+        logDao.logAction(user.id(), "LOGIN", user.username() + " logged in.");
 
-        if (role != null) {
-            userDao.registerUser(user, pass, role);
-        } else {
-            System.out.println("Invalid Role Selection!");
+        routeByRole(user);
+    }
+
+    private void register() {
+        String username = in.readRequired("Choose a username: ");
+        String password = in.readRequired("Choose a password: ");
+        String role = chooseRole();
+
+        userDao.registerUser(username, password, role);
+    }
+
+    private String chooseRole() {
+        while (true) {
+            System.out.println("Select Role:");
+            System.out.println("1. Waiter");
+            System.out.println("2. Cashier");
+            String choice = in.readLine("Choose an Option: ");
+            switch (choice) {
+                case "1" -> {
+                    return "WAITER";
+                }
+                case "2" -> {
+                    return "CASHIER";
+                }
+                default -> System.out.println("[ERROR] Choose 1 or 2.");
+            }
         }
     }
 
-    private void handleLogin() {
-        System.out.print("Enter Username: ");
-        String username = sc.nextLine().trim();
-        System.out.print("Enter Password: ");
-        String password = sc.nextLine();
-
-        User user = userDao.login(username, password);
-
-        if (user != null) {
-            System.out.println(" > Welcome " + user.username() + " | ROLE: " + user.roles());
-
-            // Auto-Log User Login Event
-            activityLogDao.logAction(user.id(), "USER_LOGIN", "User " + user.username() + " logged into the system.");
-
-            switch (user.roles()) {
-                case "ADMIN" -> new AdminMenu(userDao, activityLogDao, sc, user).display(user);
-                case "CASHIER" -> new CashierMenu(activityLogDao, sc, user).display(user);
-                default -> System.out.println("Account roles not found!");
+    private void routeByRole(User user) {
+        String role = user.roles() == null ? "" : user.roles().trim().toUpperCase();
+        switch (role) {
+            case "WAITER" -> {
+                WaiterUi waiterUi = new WaiterUi(in, orderDao, productDao, tableDao, logDao, user);
+                waiterUi.start();
             }
-        } else {
-            System.out.println(" > Login failed. Returning to main menu.");
+            case "CASHIER" -> System.out.println("[INFO] Cashier menu is not wired yet.");
+            case "ADMIN" -> System.out.println("[INFO] Admin menu is not wired yet.");
+            default -> System.out.println("[ERROR] Unrecognized role: " + user.roles());
         }
     }
 }

@@ -212,7 +212,9 @@ public class OrderDao {
             try (PreparedStatement ps = conn.prepareStatement("SELECT table_id FROM orders WHERE order_id = ?")) {
                 ps.setInt(1, orderId);
                 try (ResultSet rs = ps.executeQuery()) {
-                    rs.next();
+                    if (!rs.next()) {
+                        throw new IllegalStateException("Order not found.");
+                    }
                     oldTableId = rs.getInt(1);
                 }
             }
