@@ -10,6 +10,7 @@ import com.scc.model.User;
 import java.util.Scanner;
 
 public class Authentication {
+    private final Scanner scanner;
     private final InputHelper in;
     private final UserDao userDao;
     private final OrderDao orderDao;
@@ -18,6 +19,7 @@ public class Authentication {
     private final ActivityLogDao logDao;
 
     public Authentication(UserDao userDao, Scanner scanner) {
+        this.scanner = scanner;
         this.in = new InputHelper(scanner);
         this.userDao = userDao;
         this.orderDao = new OrderDao();
@@ -29,7 +31,7 @@ public class Authentication {
     public void start() {
         boolean running = true;
         while (running) {
-            System.out.println("=====================================================");
+            System.out.println("\n=====================================================");
             System.out.println("      RESTOBAR ORDERING AND TABLE SYSTEM LOGIN       ");
             System.out.println("=====================================================");
             System.out.println("1. Login");
@@ -68,6 +70,10 @@ public class Authentication {
         String username = in.readRequired("Choose a username: ");
         String password = in.readRequired("Choose a password: ");
         String role = chooseRole();
+        if (role == null) {
+            System.out.println("-> Registration cancelled.");
+            return;
+        }
 
         userDao.registerUser(username, password, role);
     }
@@ -77,6 +83,8 @@ public class Authentication {
             System.out.println("Select Role:");
             System.out.println("1. Waiter");
             System.out.println("2. Cashier");
+            System.out.println("3. Admin");
+            System.out.println("0. Cancel");
             String choice = in.readLine("Choose an Option: ");
             switch (choice) {
                 case "1" -> {
@@ -85,7 +93,13 @@ public class Authentication {
                 case "2" -> {
                     return "CASHIER";
                 }
-                default -> System.out.println("[ERROR] Choose 1 or 2.");
+                case "3" -> {
+                    return "ADMIN";
+                }
+                case "0" -> {
+                    return null;
+                }
+                default -> System.out.println("[ERROR] Choose 1, 2, 3, or 0.");
             }
         }
     }
@@ -93,12 +107,9 @@ public class Authentication {
     private void routeByRole(User user) {
         String role = user.roles() == null ? "" : user.roles().trim().toUpperCase();
         switch (role) {
-            case "WAITER" -> {
-                WaiterUi waiterUi = new WaiterUi(in, orderDao, productDao, tableDao, logDao, user);
-                waiterUi.start();
-            }
-            case "CASHIER" -> System.out.println("[INFO] Cashier menu is not wired yet.");
-            case "ADMIN" -> System.out.println("[INFO] Admin menu is not wired yet.");
+            case "WAITER" -> new WaiterUi(in, orderDao, productDao, tableDao, logDao, user).start();
+            case "CASHIER" -> new CashierMenu(logDao, scanner, user).display(user);
+            case "ADMIN" -> new AdminMenu(userDao, logDao, scanner, user).display(user);
             default -> System.out.println("[ERROR] Unrecognized role: " + user.roles());
         }
     }
