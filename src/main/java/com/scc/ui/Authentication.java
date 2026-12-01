@@ -29,9 +29,9 @@ public class Authentication {
     public void start() {
         boolean running = true;
         while (running) {
-            System.out.println("\n==================================");
-            System.out.println("      RESTOBAR SYSTEM LOGIN       ");
-            System.out.println("==================================");
+            System.out.println("=====================================================");
+            System.out.println("      RESTOBAR ORDERING AND TABLE SYSTEM LOGIN       ");
+            System.out.println("=====================================================");
             System.out.println("1. Login");
             System.out.println("2. Register Account");
             System.out.println("0. Exit");
